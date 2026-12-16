@@ -44,7 +44,7 @@ jobs:
       # Node 24 bundles npm >= 11.5.1, the minimum for trusted publishing.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24.22.1'
+          node-version: '24.22.3'
           registry-url: 'https://registry.npmjs.org'
           # Explicit, so a tag build never restores a dependency cache: a
           # poisoned cache would reach the published artefact.
@@ -62,7 +62,7 @@ jobs:
           cache: false
           mise_toml: |
             [tools]
-            uv = "0.13.6"
+            uv = "0.13.8"
       # The repository forbids implicit interpreter downloads, so a fresh runner
       # installs the pinned UV_PYTHON explicitly before any lifecycle needs it.
       - name: Install managed Python
