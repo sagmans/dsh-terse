@@ -1,6 +1,6 @@
 {
   "name": "@sagmans/dsh-terse",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "DeepSeek Harness plugin that makes agent output maximally terse, concise, and clean without sacrificing quality. Always-on, append-only.",
   "keywords": [
     "deepseek-harness",
@@ -60,7 +60,8 @@
         "0.2.1-rc.5": "compatible",
         "0.2.2-rc.1": "compatible",
         "0.2.2-rc.5": "compatible",
-        "0.3.0-rc.2": "compatible"
+        "0.3.0-rc.2": "compatible",
+        "0.3.0-rc.4": "compatible"
       }
     }
   },
@@ -108,13 +109,13 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.3",
-    "@deepseek-ai/cordis": "4.2.0",
-    "@deepseek-ai/dsh": "0.3.0-rc.2",
-    "@deepseek-ai/dsh-agent": "0.3.0-rc.2",
-    "@deepseek-ai/dsh-llm": "0.3.0-rc.2",
-    "@deepseek-ai/dsh-session": "0.3.0-rc.2",
-    "@deepseek-ai/dsh-tools": "0.3.0-rc.2",
-    "@deepseek-ai/schemastery": "3.20.0",
+    "@deepseek-ai/cordis": "4.2.1",
+    "@deepseek-ai/dsh": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-agent": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-llm": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-session": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.4",
+    "@deepseek-ai/schemastery": "3.20.1",
     "@types/node": "26.6.6",
     "typescript": "7.0.2",
     "vitest": "5.0.5"

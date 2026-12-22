@@ -8,7 +8,8 @@
  * disagree is how a profile ends up mounting a copy from a line the plugin was
  * never proven against. The default mode checks that matrix offline;
  * --check-registry also reads the registry's latest dist-tag and fails when the
- * harness has moved past the verified list.
+ * harness has moved past the verified list and cleared the release-age window.
+ * A release still inside the quarantine window only prints its due date.
  *
  * The range is read twice, because two readers apply it: the dsh plugin gate
  * (`evaluatePluginCompatibility` in `@deepseek-ai/dsh-app-boot`) admits
@@ -38,8 +39,24 @@ const NUMERIC_IDENTIFIER = /^\d+$/u
 /** An aliased install, `npm:<name>@<version>`, read for the version it pins. */
 const ALIAS_PATTERN = /^npm:(.+)@([^@]+)$/u
 
-/** The registry document that names the harness's dist-tags. */
+/** The registry document that names the harness's dist-tags and publish times. */
 const REGISTRY_URL = 'https://registry.npmjs.org/@deepseek-ai%2Fdsh'
+
+/** A hung registry read must fail the check, not stall the push hook. */
+const REGISTRY_TIMEOUT_MS = 30_000
+
+/** The workspace file that owns the quarantine this check must agree with. */
+const WORKSPACE_FILE = 'pnpm-workspace.yaml'
+
+/** The quarantine setting, in minutes, as pnpm reads it from the workspace file. */
+const RELEASE_AGE_PATTERN = /^minimumReleaseAge:\s*(\d+)\s*$/mu
+
+/** Explicit ISO-8601 UTC/offset timestamp required so local timezone never shifts quarantine end. */
+const ISO_TIMESTAMP_PATTERN =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/u
+
+/** Milliseconds in one minute, matching pnpm's `minimumReleaseAge` unit. */
+const MS_PER_MINUTE = 60_000
 
 /** The one spelling a compatible-range alternative takes: an inclusive lower and an exclusive upper bound. */
 const RANGE_ALTERNATIVE_PATTERN = /^>=(\S+) <(\S+)$/u
@@ -294,24 +311,57 @@ function checkCompiled(manifest, releases, problems) {
   return compiledVersions
 }
 
-/** Fails when the registry's latest harness has moved past the verified list. */
+/**
+ * The end of the release-age window for a publish time, or undefined when the
+ * quarantine or the time cannot be read: the caller treats that as a failure,
+ * because an unread window must never excuse an unverified release.
+ */
+function releaseAgeEnd(publishedAt) {
+  const age = RELEASE_AGE_PATTERN.exec(readFileSync(resolve(ROOT, WORKSPACE_FILE), 'utf8'))
+  const minutes = age === null ? Number.NaN : Number(age[1])
+  if (!Number.isFinite(minutes) || minutes <= 0) return undefined
+  if (typeof publishedAt !== 'string' || !ISO_TIMESTAMP_PATTERN.test(publishedAt)) {
+    return undefined
+  }
+  const published = Date.parse(publishedAt)
+  if (Number.isNaN(published)) return undefined
+  return published + minutes * MS_PER_MINUTE
+}
+
+/** Records a problem unless the registry's latest is verified or still quarantined. */
 async function checkRegistry(releases, problems) {
-  const response = await fetch(REGISTRY_URL)
+  const response = await fetch(REGISTRY_URL, { signal: AbortSignal.timeout(REGISTRY_TIMEOUT_MS) })
   if (!response.ok) {
     problems.push(`the registry read failed with HTTP ${response.status}`)
     return
   }
   const metadata = await response.json()
+  if (metadata === null || typeof metadata !== 'object' || Array.isArray(metadata)) {
+    problems.push(`the registry answer from ${REGISTRY_URL} is not a JSON object`)
+    return
+  }
   const latest = metadata['dist-tags']?.latest
   if (typeof latest !== 'string') {
     problems.push('the registry answered no latest dist-tag')
-  } else if (!releases.includes(latest)) {
+    return
+  }
+  if (releases.includes(latest)) {
+    console.log(`harness-matrix: registry latest ${latest} is verified`)
+    return
+  }
+  const ageEnd = releaseAgeEnd(metadata.time?.[latest])
+  if (ageEnd === undefined) {
+    problems.push(`cannot read the release-age window for ${latest}`)
+  } else if (Date.now() < ageEnd) {
+    console.log(
+      `harness-matrix: registry latest ${latest} is not verified; ` +
+        `the bump is due when its release-age window ends at ${new Date(ageEnd).toISOString()}`,
+    )
+  } else {
     problems.push(`the harness publishes ${latest} as latest, which is not a verified release`)
     console.error(
       'harness-matrix: add it to dsh.compatibility.dshReleases, raise the harness devDependencies and mounted packages, then dogfood; RELEASE.md owns the procedure',
     )
-  } else {
-    console.log(`harness-matrix: registry latest ${latest} is verified`)
   }
 }
 
@@ -328,7 +378,15 @@ async function main() {
   checkPeers(manifest, compatibility, problems)
   checkMounted(manifest, compatibility, releases, problems)
   const compiledVersions = checkCompiled(manifest, releases, problems)
-  if (args.includes('--check-registry')) await checkRegistry(releases, problems)
+  if (args.includes('--check-registry')) {
+    try {
+      await checkRegistry(releases, problems)
+    } catch (error) {
+      problems.push(
+        `the registry read of ${REGISTRY_URL} failed: ${error?.cause?.code ?? error?.message ?? error}`,
+      )
+    }
+  }
 
   if (problems.length > 0) {
     console.error('harness-matrix: the matrix is inconsistent')
@@ -346,4 +404,10 @@ async function main() {
   )
 }
 
-await main()
+// A plain call, never a top-level await: the complexity scanner reads every
+// top-level statement after an awaited call as one function, which hides the
+// real functions of this module from the push gate.
+main().catch((error) => {
+  console.error(`harness-matrix: ${error?.message ?? error}`)
+  process.exit(1)
+})
