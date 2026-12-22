@@ -1,7 +1,8 @@
 # benchmark
 
-A reproducible terse-vs-control measurement. Two dsh profiles differ **only** by the
-`@sagmans/dsh-terse` bundle layer, and the same fixed prompt set runs through both.
+A reproducible terse-vs-control measurement. Two dsh profiles differ **only** by
+the `@sagmans/dsh-terse` bundle layer, and the same fixed prompt set runs
+through both.
 
 ## Why a neutral home is mandatory
 
@@ -25,6 +26,7 @@ benchmark/benchmark.sh --home "$DSH_HOME" --terse tersedog --control dogplain
 benchmark/summarize.py /tmp/dsh-terse-bench
 ```
 
-Token counts are estimated as non-whitespace characters over four. The constant is crude,
-so read the **delta** between arms, not the absolute figure. Output size is a proxy for
-cost and speed; it is not a quality score. Review the `.out` files for that.
+Token counts are estimated as non-whitespace characters over four. The constant
+is crude, so read the **delta** between arms, not the absolute figure. Output
+size is a proxy for cost and speed; it is not a quality score. Review the `.out`
+files for that.
